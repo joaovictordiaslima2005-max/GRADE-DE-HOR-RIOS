@@ -1,0 +1,1774 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Grade Horária • 6º Período de Medicina</title>
+  
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+  
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* Custom scrollbar e utilitários mínimos de impressão/arraste */
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+
+    .course-card {
+      transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .course-card:hover {
+      transform: translateY(-1px);
+      z-index: 25 !important;
+      background-color: var(--card-hover-bg) !important;
+    }
+    .course-card.dragging {
+      opacity: 0.45;
+      transform: scale(0.98);
+    }
+
+    #spectrum-sv-box,
+    #spectrum-hue-bar {
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    @media print {
+      .no-print {
+        display: none !important;
+      }
+      body {
+        background: #ffffff !important;
+        padding: 0 !important;
+      }
+      #schedule-wrapper {
+        box-shadow: none !important;
+        border: 1px solid #cbd5e1 !important;
+        overflow: visible !important;
+      }
+      #schedule-scroll-area {
+        overflow: visible !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- Top Navigation / Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 py-3.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      
+      <!-- Brand & Student Info -->
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-teal-600 text-white flex items-center justify-center shadow-sm shrink-0">
+            <!-- Stethoscope / Caduceus inspired inline SVG -->
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3"/>
+              <path d="M8 15v1a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6v-4"/>
+              <circle cx="20" cy="10" r="2"/>
+            </svg>
+          </div>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">Grade Horária • Medicina</h1>
+              <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-teal-50 text-teal-700 border border-teal-200">
+                6º Período
+              </span>
+            </div>
+            <p class="text-xs text-slate-500 hidden sm:block">Arraste as disciplinas entre dias e horários (07h às 20h) ou clique para personalizar</p>
+          </div>
+        </div>
+
+        <!-- Mobile Primary Action -->
+        <button onclick="openCourseModal()" class="lg:hidden no-print inline-flex items-center gap-1.5 bg-teal-600 hover:bg-teal-700 active:bg-teal-800 text-white text-sm font-medium px-3.5 py-2 rounded-xl shadow-sm transition">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span>Nova</span>
+        </button>
+      </div>
+
+      <!-- Controls & Stats Toolbar -->
+      <div class="flex flex-wrap items-center gap-2 sm:gap-2.5 no-print">
+        
+        <!-- Workload Counter Pill -->
+        <div class="flex items-center gap-3 bg-slate-100/80 border border-slate-200/80 px-3 py-1.5 rounded-xl text-xs">
+          <div class="flex items-center gap-1.5 text-slate-700 font-medium" title="Carga horária semanal total">
+            <i data-lucide="clock" class="w-3.5 h-3.5 text-teal-600"></i>
+            <span id="stat-hours">0h</span>
+            <span class="text-slate-400 hidden sm:inline">semanais</span>
+          </div>
+          <span class="text-slate-300">|</span>
+          <div class="flex items-center gap-1.5 text-slate-700 font-medium" title="Total de blocos na grade">
+            <i data-lucide="book-open" class="w-3.5 h-3.5 text-indigo-600"></i>
+            <span id="stat-count">0</span>
+            <span class="text-slate-400 hidden sm:inline">atividades</span>
+          </div>
+        </div>
+
+        <!-- Global Display Fields Popover Button -->
+        <div class="relative">
+          <button id="btn-display-settings" onclick="toggleDisplayMenu(event)" class="inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs sm:text-sm font-medium px-3 py-2 rounded-xl transition">
+            <i data-lucide="sliders-horizontal" class="w-4 h-4 text-slate-500"></i>
+            <span>Exibir na Grade</span>
+            <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-400"></i>
+          </button>
+
+          <!-- Dropdown Menu -->
+          <div id="display-menu" class="hidden absolute right-0 mt-2 w-64 bg-white rounded-2xl shadow-xl border border-slate-200 p-3.5 z-40">
+            <p class="text-xs font-semibold text-slate-900 mb-1">Campos visíveis nos cartões</p>
+            <p class="text-[11px] text-slate-500 mb-3">Aplique rapidamente para toda a grade:</p>
+            <div class="space-y-2">
+              <label class="flex items-center justify-between text-xs font-medium text-slate-700 cursor-pointer p-1.5 rounded-lg hover:bg-slate-50">
+                <span class="flex items-center gap-2"><i data-lucide="hash" class="w-3.5 h-3.5 text-slate-400"></i> Código da disciplina</span>
+                <input type="checkbox" id="global-show-code" checked onchange="applyGlobalVisibility('showCode', this.checked)" class="rounded text-teal-600 focus:ring-teal-500 w-4 h-4">
+              </label>
+              <label class="flex items-center justify-between text-xs font-medium text-slate-700 cursor-pointer p-1.5 rounded-lg hover:bg-slate-50">
+                <span class="flex items-center gap-2"><i data-lucide="clock" class="w-3.5 h-3.5 text-slate-400"></i> Horário (Início - Fim)</span>
+                <input type="checkbox" id="global-show-time" checked onchange="applyGlobalVisibility('showTime', this.checked)" class="rounded text-teal-600 focus:ring-teal-500 w-4 h-4">
+              </label>
+              <label class="flex items-center justify-between text-xs font-medium text-slate-700 cursor-pointer p-1.5 rounded-lg hover:bg-slate-50">
+                <span class="flex items-center gap-2"><i data-lucide="align-left" class="w-3.5 h-3.5 text-slate-400"></i> Subtítulo / Local</span>
+                <input type="checkbox" id="global-show-subtitle" checked onchange="applyGlobalVisibility('showSubtitle', this.checked)" class="rounded text-teal-600 focus:ring-teal-500 w-4 h-4">
+              </label>
+              <label class="flex items-center justify-between text-xs font-medium text-slate-700 cursor-pointer p-1.5 rounded-lg hover:bg-slate-50">
+                <span class="flex items-center gap-2"><i data-lucide="users" class="w-3.5 h-3.5 text-slate-400"></i> Minha Subturma</span>
+                <input type="checkbox" id="global-show-subgroup" checked onchange="applyGlobalVisibility('showSubgroup', this.checked)" class="rounded text-teal-600 focus:ring-teal-500 w-4 h-4">
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- More Actions Dropdown -->
+        <div class="relative">
+          <button id="btn-more-actions" onclick="toggleMoreMenu(event)" class="inline-flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs sm:text-sm font-medium px-3 py-2 rounded-xl transition">
+            <i data-lucide="more-vertical" class="w-4 h-4 text-slate-500"></i>
+            <span class="hidden sm:inline">Gerenciar</span>
+          </button>
+
+          <div id="more-menu" class="hidden absolute right-0 mt-2 w-60 bg-white rounded-2xl shadow-xl border border-slate-200 py-1.5 z-40 text-xs sm:text-sm">
+            <button onclick="window.print(); closeAllMenus();" class="w-full text-left px-3.5 py-2 hover:bg-slate-50 flex items-center gap-2.5 text-slate-700">
+              <i data-lucide="printer" class="w-4 h-4 text-slate-400"></i>
+              <span>Imprimir / Salvar PDF</span>
+            </button>
+            <button onclick="exportScheduleJSON(); closeAllMenus();" class="w-full text-left px-3.5 py-2 hover:bg-slate-50 flex items-center gap-2.5 text-slate-700">
+              <i data-lucide="download" class="w-4 h-4 text-slate-400"></i>
+              <span>Exportar Backup (.json)</span>
+            </button>
+            <label class="w-full text-left px-3.5 py-2 hover:bg-slate-50 flex items-center gap-2.5 text-slate-700 cursor-pointer">
+              <i data-lucide="upload" class="w-4 h-4 text-slate-400"></i>
+              <span>Importar Backup (.json)</span>
+              <input type="file" id="import-file-input" accept=".json" class="hidden" onchange="importScheduleJSON(event)">
+            </label>
+            <div class="my-1 border-t border-slate-100"></div>
+            <button onclick="requestConfirm('reset'); closeAllMenus();" class="w-full text-left px-3.5 py-2 hover:bg-teal-50 flex items-center gap-2.5 text-teal-700 font-medium">
+              <i data-lucide="rotate-ccw" class="w-4 h-4 text-teal-600"></i>
+              <span>Modelo 6º Período (Padrão)</span>
+            </button>
+            <button onclick="requestConfirm('clear'); closeAllMenus();" class="w-full text-left px-3.5 py-2 hover:bg-rose-50 flex items-center gap-2.5 text-rose-600 font-medium">
+              <i data-lucide="trash-2" class="w-4 h-4 text-rose-500"></i>
+              <span>Limpar Toda a Grade</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Desktop Primary Action -->
+        <button onclick="openCourseModal()" class="hidden lg:inline-flex items-center gap-2 bg-teal-600 hover:bg-teal-700 active:bg-teal-800 text-white text-sm font-semibold px-4 py-2 rounded-xl shadow-sm transition">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span>Nova Disciplina</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-[1440px] w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 flex flex-col gap-4">
+
+    <!-- Quick Interactive Tip Banner -->
+    <div id="tip-banner" class="no-print bg-gradient-to-r from-teal-50 via-cyan-50/70 to-slate-50 border border-teal-200/80 rounded-2xl px-4 py-2.5 flex items-center justify-between gap-3 text-xs sm:text-sm text-teal-900">
+      <div class="flex items-center gap-2.5">
+        <span class="w-6 h-6 rounded-lg bg-teal-600/10 text-teal-700 flex items-center justify-center shrink-0">
+          <i data-lucide="move" class="w-3.5 h-3.5"></i>
+        </span>
+        <p>
+          <strong>Dica rápida:</strong> Arraste qualquer cartão para mudar o dia ou horário na grade. Clique em um cartão para editar código, subturma, cor ou subtítulo, ou clique em um espaço vazio para criar uma atividade.
+        </p>
+      </div>
+      <button onclick="dismissTip()" class="text-teal-700 hover:text-teal-900 p-1 rounded-lg hover:bg-teal-100/70 transition shrink-0" aria-label="Fechar dica">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
+
+    <!-- Weekly Timetable Card -->
+    <div id="schedule-wrapper" class="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden flex flex-col">
+      <div id="schedule-scroll-area" class="overflow-x-auto relative">
+        <div class="min-w-[900px]">
+          
+          <!-- Days Header Row -->
+          <div class="grid grid-cols-[72px_repeat(6,minmax(135px,1fr))] bg-slate-50/95 border-b border-slate-200 sticky top-0 z-20">
+            <div class="py-3 px-2 text-center text-[11px] font-semibold uppercase tracking-wider text-slate-400 border-r border-slate-200 sticky left-0 bg-slate-50 z-30 flex items-center justify-center">
+              Horário
+            </div>
+            <div id="day-headers" class="contents">
+              <!-- Populated by JS: Segunda a Sábado -->
+            </div>
+          </div>
+
+          <!-- Timetable Grid Body (07:00 to 20:00) -->
+          <div class="grid grid-cols-[72px_repeat(6,minmax(135px,1fr))] relative" id="timetable-body" style="height: 832px;">
+            
+            <!-- Left Sticky Time Axis -->
+            <div id="time-axis" class="border-r border-slate-200 bg-white sticky left-0 z-20 select-none">
+              <!-- Populated by JS -->
+            </div>
+
+            <!-- 6 Day Columns -->
+            <div id="day-columns" class="contents">
+              <!-- Populated by JS -->
+            </div>
+
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Modal: Add / Edit Discipline -->
+  <div id="course-modal" class="hidden fixed inset-0 z-50 overflow-y-auto bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+      
+      <!-- Modal Header -->
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/60">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-xl bg-teal-600/10 text-teal-700 flex items-center justify-center">
+            <i data-lucide="calendar-plus" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h2 id="modal-title" class="text-base font-bold text-slate-900">Nova Disciplina / Atividade</h2>
+            <p class="text-xs text-slate-500">Personalize os dados que aparecerão na sua grade</p>
+          </div>
+        </div>
+        <button onclick="closeCourseModal()" class="text-slate-400 hover:text-slate-600 p-1.5 rounded-xl hover:bg-slate-100 transition">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Modal Form Body -->
+      <form id="course-form" onsubmit="saveCourse(event)" class="p-5 space-y-4 max-h-[82vh] overflow-y-auto">
+        <input type="hidden" id="course-id" />
+
+        <!-- Live Preview Box -->
+        <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Pré-visualização na Grade</span>
+            <span class="text-[11px] text-slate-400" id="preview-duration-badge">2h00</span>
+          </div>
+          <div id="live-card-preview" class="rounded-xl p-2.5 border-l-4 shadow-xs transition-all">
+            <!-- Live rendered card preview -->
+          </div>
+        </div>
+
+        <!-- Name & Code -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="sm:col-span-2">
+            <label for="input-name" class="block text-xs font-semibold text-slate-700 mb-1">Nome da Disciplina *</label>
+            <input type="text" id="input-name" required placeholder="Ex: Clínica Médica I" oninput="updateLivePreview()"
+              class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 transition" />
+          </div>
+          <div>
+            <label for="input-code" class="block text-xs font-semibold text-slate-700 mb-1">Código</label>
+            <input type="text" id="input-code" placeholder="Ex: MED601" oninput="updateLivePreview()"
+              class="w-full px-3 py-2 text-sm font-mono bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 transition" />
+          </div>
+        </div>
+
+        <!-- Subtitle & Subgroup -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="input-subtitle" class="block text-xs font-semibold text-slate-700 mb-1">Subtítulo / Local / Tema</label>
+            <input type="text" id="input-subtitle" placeholder="Ex: Ambulatório Cardiologia - HU" oninput="updateLivePreview()"
+              class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 transition" />
+          </div>
+          <div>
+            <label for="input-subgroup" class="block text-xs font-semibold text-slate-700 mb-1">Minha Subturma / Grupo</label>
+            <input type="text" id="input-subgroup" placeholder="Ex: Subturma B2" oninput="updateLivePreview()"
+              class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 transition" />
+          </div>
+        </div>
+
+        <!-- Day & Time Range (07:00 to 20:00) -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label for="input-day" class="block text-xs font-semibold text-slate-700 mb-1">Dia da Semana</label>
+            <select id="input-day" class="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 transition">
+              <option value="0">Segunda-feira</option>
+              <option value="1">Terça-feira</option>
+              <option value="2">Quarta-feira</option>
+              <option value="3">Quinta-feira</option>
+              <option value="4">Sexta-feira</option>
+              <option value="5">Sábado</option>
+            </select>
+          </div>
+          <div>
+            <label for="input-start" class="block text-xs font-semibold text-slate-700 mb-1">Início</label>
+            <select id="input-start" onchange="handleStartTimeChange()" class="w-full px-3 py-2 text-sm font-mono bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 transition">
+            </select>
+          </div>
+          <div>
+            <label for="input-end" class="block text-xs font-semibold text-slate-700 mb-1">Término</label>
+            <select id="input-end" onchange="updateLivePreview()" class="w-full px-3 py-2 text-sm font-mono bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500 transition">
+            </select>
+          </div>
+        </div>
+
+        <!-- Color Spectrum Picker -->
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <label class="block text-xs font-semibold text-slate-700">Cor do Cartão (Espectro)</label>
+            <div class="flex items-center gap-1.5 bg-slate-100 border border-slate-200 rounded-lg px-2 py-0.5">
+              <span id="spectrum-active-dot" class="w-3.5 h-3.5 rounded-full border border-black/15 shrink-0" style="background-color: #0d9488;"></span>
+              <input type="text" id="input-color-hex" value="#0D9488" maxlength="7" aria-label="Código hexadecimal da cor"
+                oninput="handleHexInputChange(this.value)"
+                class="w-16 bg-transparent text-[11px] font-mono font-semibold text-slate-700 uppercase focus:outline-none" />
+            </div>
+          </div>
+
+          <div class="space-y-2.5 bg-slate-50/90 p-2.5 rounded-xl border border-slate-200/80">
+            <!-- 2D Saturation & Brightness Spectrum Area -->
+            <div id="spectrum-sv-box" class="relative w-full h-28 rounded-lg cursor-crosshair overflow-hidden border border-black/10 shadow-inner"
+                 style="background-color: hsl(175, 100%, 50%);">
+              <div class="absolute inset-0 pointer-events-none" style="background: linear-gradient(to right, #ffffff, transparent);"></div>
+              <div class="absolute inset-0 pointer-events-none" style="background: linear-gradient(to top, #000000, transparent);"></div>
+              <div id="spectrum-sv-cursor"
+                   class="absolute w-4 h-4 -ml-2 -mt-2 rounded-full border-2 border-white shadow-[0_0_0_1.5px_rgba(15,23,42,0.55)] pointer-events-none"
+                   style="left: 91%; top: 42%;"></div>
+            </div>
+
+            <!-- 1D Rainbow Hue Spectrum Slider -->
+            <div id="spectrum-hue-bar" class="relative w-full h-4 rounded-full cursor-pointer border border-black/10 shadow-inner"
+                 style="background: linear-gradient(to right, #ff0000 0%, #ffff00 17%, #00ff00 33%, #00ffff 50%, #0000ff 67%, #ff00ff 83%, #ff0000 100%);">
+              <div id="spectrum-hue-cursor"
+                   class="absolute top-1/2 w-5 h-5 -ml-2.5 -translate-y-1/2 rounded-full bg-white border-2 border-slate-800 shadow-md pointer-events-none"
+                   style="left: 48.6%;"></div>
+            </div>
+          </div>
+
+          <input type="hidden" id="input-color" value="#0d9488" />
+        </div>
+
+        <!-- Individual Visibility Toggles -->
+        <div class="pt-1 border-t border-slate-100">
+          <label class="block text-xs font-semibold text-slate-700 mb-2">Informações exibidas neste cartão:</label>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <label class="flex items-center gap-2 text-xs text-slate-700 bg-slate-50 border border-slate-200/80 px-2.5 py-2 rounded-xl cursor-pointer hover:bg-slate-100/70 transition">
+              <input type="checkbox" id="chk-show-code" checked onchange="updateLivePreview()" class="rounded text-teal-600 focus:ring-teal-500">
+              <span>Código</span>
+            </label>
+            <label class="flex items-center gap-2 text-xs text-slate-700 bg-slate-50 border border-slate-200/80 px-2.5 py-2 rounded-xl cursor-pointer hover:bg-slate-100/70 transition">
+              <input type="checkbox" id="chk-show-time" checked onchange="updateLivePreview()" class="rounded text-teal-600 focus:ring-teal-500">
+              <span>Horário</span>
+            </label>
+            <label class="flex items-center gap-2 text-xs text-slate-700 bg-slate-50 border border-slate-200/80 px-2.5 py-2 rounded-xl cursor-pointer hover:bg-slate-100/70 transition">
+              <input type="checkbox" id="chk-show-subtitle" checked onchange="updateLivePreview()" class="rounded text-teal-600 focus:ring-teal-500">
+              <span>Subtítulo</span>
+            </label>
+            <label class="flex items-center gap-2 text-xs text-slate-700 bg-slate-50 border border-slate-200/80 px-2.5 py-2 rounded-xl cursor-pointer hover:bg-slate-100/70 transition">
+              <input type="checkbox" id="chk-show-subgroup" checked onchange="updateLivePreview()" class="rounded text-teal-600 focus:ring-teal-500">
+              <span>Subturma</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Error Message Box -->
+        <div id="form-error" class="hidden bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium px-3 py-2 rounded-xl">
+        </div>
+
+        <!-- Modal Footer Actions -->
+        <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+          <div id="edit-only-actions" class="hidden flex items-center gap-2">
+            <button type="button" id="btn-delete-course" onclick="handleDeleteClick()" class="inline-flex items-center gap-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50 border border-rose-200 px-3 py-2 rounded-xl transition">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              <span id="btn-delete-label">Excluir</span>
+            </button>
+            <button type="button" onclick="duplicateCurrentCourse()" class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100 border border-slate-200 px-3 py-2 rounded-xl transition" title="Criar uma cópia desta disciplina">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+              <span>Duplicar</span>
+            </button>
+          </div>
+          <div class="flex items-center gap-2 ml-auto">
+            <button type="button" onclick="closeCourseModal()" class="px-4 py-2 text-xs sm:text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-xl transition">
+              Cancelar
+            </button>
+            <button type="submit" class="px-5 py-2 text-xs sm:text-sm font-semibold text-white bg-teal-600 hover:bg-teal-700 rounded-xl shadow-sm transition">
+              Salvar na Grade
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Custom Confirmation Dialog (Replaces browser confirm) -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-sm w-full p-5 space-y-4">
+      <div class="flex items-start gap-3">
+        <div id="confirm-icon-box" class="w-10 h-10 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
+          <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 id="confirm-title" class="text-base font-bold text-slate-900">Confirmar ação</h3>
+          <p id="confirm-message" class="text-xs sm:text-sm text-slate-600 mt-1">Tem certeza?</p>
+        </div>
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button onclick="closeConfirmModal()" class="px-4 py-2 text-xs sm:text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-xl transition">
+          Cancelar
+        </button>
+        <button id="confirm-accept-btn" class="px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-teal-600 hover:bg-teal-700 rounded-xl transition">
+          Confirmar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="no-print fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    /**
+     * CONFIGURAÇÕES E CONSTANTES DA GRADE (07:00 às 20:00)
+     */
+    const START_HOUR = 7;           // 07:00
+    const END_HOUR = 20;            // 20:00
+    const START_MINUTES = START_HOUR * 60; // 420 min
+    const END_MINUTES = END_HOUR * 60;     // 1200 min
+    const HOUR_HEIGHT_PX = 64;      // Altura visual de 1 hora (64px -> 32px por meia hora)
+    const MINUTE_HEIGHT_PX = HOUR_HEIGHT_PX / 60;
+    const STORAGE_KEY = 'med_schedule_6_periodo_v1';
+    const TIP_DISMISSED_KEY = 'med_schedule_tip_dismissed_v1';
+
+    const DAYS = [
+      { index: 0, short: 'Seg', full: 'Segunda-feira' },
+      { index: 1, short: 'Ter', full: 'Terça-feira' },
+      { index: 2, short: 'Qua', full: 'Quarta-feira' },
+      { index: 3, short: 'Qui', full: 'Quinta-feira' },
+      { index: 4, short: 'Sex', full: 'Sexta-feira' },
+      { index: 5, short: 'Sáb', full: 'Sábado' }
+    ];
+
+    // Compatibilidade com nomes de cores anteriores e cores iniciais do modelo
+    const LEGACY_COLOR_MAP = {
+      teal: '#0d9488',
+      blue: '#3b82f6',
+      emerald: '#10b981',
+      rose: '#f43f5e',
+      indigo: '#6366f1',
+      violet: '#8b5cf6',
+      amber: '#f59e0b',
+      cyan: '#06b6d4',
+      orange: '#f97316',
+      slate: '#475569'
+    };
+
+    function resolveColorToHex(colorValue) {
+      if (!colorValue) return '#0d9488';
+      const cleaned = String(colorValue).trim().toLowerCase();
+      if (LEGACY_COLOR_MAP[cleaned]) return LEGACY_COLOR_MAP[cleaned];
+      if (/^#[0-9a-f]{6}$/i.test(cleaned)) return cleaned;
+      if (/^#[0-9a-f]{3}$/i.test(cleaned)) {
+        return '#' + cleaned[1] + cleaned[1] + cleaned[2] + cleaned[2] + cleaned[3] + cleaned[3];
+      }
+      return '#0d9488';
+    }
+
+    // Gera paleta harmônica e legível a partir de qualquer cor escolhida no espectro
+    function getCourseColorStyles(colorValue) {
+      const hex = resolveColorToHex(colorValue);
+      const { r, g, b } = hexToRgb(hex);
+      const { h, s } = rgbToHsl(r, g, b);
+
+      // Garante alto contraste para textos mesmo se o usuário escolher tons muito claros no espectro
+      const effectiveSat = Math.min(s, 85);
+      const titleColor = `hsl(${h}, ${effectiveSat}%, 20%)`;
+      const subColor = `hsl(${h}, ${Math.min(s, 78)}%, 29%)`;
+      const badgeTextColor = `hsl(${h}, ${effectiveSat}%, 22%)`;
+
+      return {
+        hex,
+        cardBg: `rgba(${r}, ${g}, ${b}, 0.11)`,
+        cardHoverBg: `rgba(${r}, ${g}, ${b}, 0.18)`,
+        accentBorder: hex,
+        subtleBorder: `rgba(${r}, ${g}, ${b}, 0.28)`,
+        titleColor,
+        subColor,
+        badgeBg: `rgba(${r}, ${g}, ${b}, 0.17)`,
+        badgeTextColor,
+        tagBorder: `rgba(${r}, ${g}, ${b}, 0.30)`
+      };
+    }
+
+    // Grade modelo realista para o 6º Período de Medicina
+    function getDefaultCourses() {
+      return [
+        {
+          id: 'med-1',
+          name: 'Clínica Médica I',
+          code: 'MED601',
+          subtitle: 'Enfermaria & Ambulatório - HU',
+          subgroup: 'Subturma A2',
+          day: 0,
+          startMin: 8 * 60,
+          endMin: 12 * 60,
+          color: '#3b82f6',
+          showCode: true,
+          showTime: true,
+          showSubtitle: true,
+          showSubgroup: true
+        },
+        {
+          id: 'med-2',
+          name: 'Farmacologia Clínica',
+          code: 'MED604',
+          subtitle: 'Terapêutica Cardiovascular - Sala 204',
+          subgroup: 'Turma Única',
+          day: 0,
+          startMin: 14 * 60,
+          endMin: 16 * 60,
+          color: '#8b5cf6',
+          showCode: true,
+          showTime: true,
+          showSubtitle: true,
+          showSubgroup: true
+        },
+        {
+          id: 'med-3',
+          name: 'Pediatria I',
+          code: 'MED602',
+          subtitle: 'Puericultura - Ambulatório Ped.',
+          subgroup: 'Subturma A2',
+          day: 1,
+          startMin: 7 * 60 + 30,
+          endMin: 11 * 60 + 30,
+          color: '#10b981',
+          showCode: true,
+          showTime: true,
+          showSubtitle: true,
+          showSubgroup: true
+        },
+        {
+          id: 'med-4',
+          name: 'Semiologia Especializada',
+          code: 'MED605',
+          subtitle: 'Exame Neurológico - Lab. Simulação',
+          subgroup: 'Grupo 04',
+          day: 1,
+          startMin: 13 * 60 + 30,
+          endMin: 15 * 60 + 30,
+          color: '#06b6d4',
+          showCode: true,
+          showTime: true,
+          showSubtitle: true,
+          showSubgroup: true
+        },
+        {
+          id: 'med-5',
+          name: 'Ginecologia e Obstetrícia I',
+          code: 'MED603',
+          subtitle: 'Pré-Natal de Alto Risco - Maternidade',
+          subgroup: 'Subturma A2',
+          day: 2,
+          startMin: 8 * 60,
+          endMin: 12 * 60,
+          color: '#f43f5e',
+          showCode: true,
+          showTime: true,
+          showSubtitle: true,
+          showSubgroup: true
+        },
+        {
+          id: 'med-6',
+          name: 'Liga de Emergências Médicas',
+          code: 'EXT610',
+          subtitle: 'Sessão Clínica & Discussão de Casos',
+          subgroup: 'Ligante',
+          day: 2,
+          startMin: 18 * 60,
+          endMin: 20 * 60,
+          color: '#f59e0b',
+          showCode: true,
+          showTime: true,
+          showSubtitle: true,
+          showSubgroup: true
+        },
+        {
+          id: 'med-7',
+          name: 'Saúde Coletiva VI',
+          code: 'MED606',
+          subtitle: 'Atenção Primária - UBS Central',
+          subgroup: 'Subturma A2',
+          day: 3,
+          startMin: 8 * 60,
+          endMin: 11 * 60,
+          color: '#0d9488',
+          showCode: true,
+          showTime: true,
+          showSubtitle: true,
+          showSubgroup: true
+        },
+        {
+          id: 'med-8',
+          name: 'Técnica Operatória e Cirurgia',
+          code: 'MED607',
+          subtitle: 'Suturas e Nós - Bloco Experimental',
+          subgroup: 'Bancada 03',
+          day: 3,
+          startMin: 14 * 60,
+          endMin: 17 * 60,
+          color: '#6366f1',
+          showCode: true,
+          showTime: true,
+          showSubtitle: true,
+          showSubgroup: true
+        },
+        {
+          id: 'med-9',
+          name: 'Psiquiatria e Saúde Mental',
+          code: 'MED608',
+          subtitle: 'Entrevista Psiquiátrica - CAPS II',
+          subgroup: 'Subturma A2',
+          day: 4,
+          startMin: 8 * 60,
+          endMin: 11 * 60,
+          color: '#475569',
+          showCode: true,
+          showTime: true,
+          showSubtitle: true,
+          showSubgroup: true
+        },
+        {
+          id: 'med-10',
+          name: 'Plantão Supervisionado PS',
+          code: 'PRAT60',
+          subtitle: 'Pronto-Socorro Adulto - Sala Verde',
+          subgroup: 'Escala B',
+          day: 5,
+          startMin: 8 * 60,
+          endMin: 12 * 60,
+          color: '#f97316',
+          showCode: true,
+          showTime: true,
+          showSubtitle: true,
+          showSubgroup: true
+        }
+      ];
+    }
+
+    /**
+     * ESTADO DA APLICAÇÃO
+     */
+    let courses = [];
+    let spectrumState = { h: 175, s: 91, v: 58 };
+    let dragState = {
+      courseId: null,
+      grabOffsetY: 0,
+      targetDay: null,
+      targetStartMin: null,
+      targetEndMin: null
+    };
+    let deletePendingConfirm = false;
+
+    /**
+     * INICIALIZAÇÃO
+     */
+    document.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      buildGridSkeleton();
+      populateTimeSelects();
+      initColorSpectrum();
+      renderAllCourses();
+      updateStats();
+      syncGlobalDisplayCheckboxes();
+
+      if (localStorage.getItem(TIP_DISMISSED_KEY) === 'true') {
+        document.getElementById('tip-banner')?.classList.add('hidden');
+      }
+
+      // Fechar dropdowns ao clicar fora
+      document.addEventListener('click', (e) => {
+        if (!e.target.closest('#btn-display-settings') && !e.target.closest('#display-menu')) {
+          document.getElementById('display-menu').classList.add('hidden');
+        }
+        if (!e.target.closest('#btn-more-actions') && !e.target.closest('#more-menu')) {
+          document.getElementById('more-menu').classList.add('hidden');
+        }
+      });
+
+      // Fechar modais com ESC
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          closeCourseModal();
+          closeConfirmModal();
+          closeAllMenus();
+        }
+      });
+
+      lucide.createIcons();
+    });
+
+    function loadState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed)) {
+            courses = parsed;
+            return;
+          }
+        }
+      } catch (err) {
+        console.error('Erro ao carregar grade salva:', err);
+      }
+      courses = getDefaultCourses();
+      saveState();
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(courses));
+      } catch (err) {
+        console.error('Erro ao salvar grade:', err);
+      }
+      updateStats();
+    }
+
+    /**
+     * CONSTRUÇÃO DA GRADE BASE (07:00 às 20:00)
+     */
+    function buildGridSkeleton() {
+      const dayHeadersEl = document.getElementById('day-headers');
+      const timeAxisEl = document.getElementById('time-axis');
+      const dayColumnsEl = document.getElementById('day-columns');
+
+      // Cabeçalhos dos dias
+      dayHeadersEl.innerHTML = DAYS.map(d => `
+        <div class="py-3 px-3 text-center border-r last:border-r-0 border-slate-200 flex flex-col items-center justify-center">
+          <span class="text-xs sm:text-sm font-bold text-slate-800">${d.full}</span>
+        </div>
+      `).join('');
+
+      // Eixo de horários (07:00 até 20:00)
+      let timeHtml = '';
+      for (let h = START_HOUR; h <= END_HOUR; h++) {
+        const topPx = (h - START_HOUR) * HOUR_HEIGHT_PX;
+        const isLast = h === END_HOUR;
+        timeHtml += `
+          <div class="absolute left-0 right-0 flex justify-center pointer-events-none" style="top: ${isLast ? topPx - 16 : topPx - 8}px;">
+            <span class="text-[11px] font-mono font-medium text-slate-400 bg-white px-1.5 rounded">
+              ${String(h).padStart(2, '0')}:00
+            </span>
+          </div>
+        `;
+      }
+      timeAxisEl.innerHTML = timeHtml;
+
+      // Colunas dos 6 dias
+      let colsHtml = '';
+      DAYS.forEach(d => {
+        let hourLines = '';
+        for (let h = START_HOUR; h < END_HOUR; h++) {
+          const topPx = (h - START_HOUR) * HOUR_HEIGHT_PX;
+          const halfTopPx = topPx + (HOUR_HEIGHT_PX / 2);
+          hourLines += `
+            <!-- Linha de hora cheia (clicável para adicionar) -->
+            <div onclick="handleEmptySlotClick(${d.index}, ${h * 60})"
+                 title="Clique para adicionar atividade às ${String(h).padStart(2, '0')}:00"
+                 class="absolute left-0 right-0 border-b border-slate-200/80 hover:bg-teal-50/40 cursor-pointer transition-colors group"
+                 style="top: ${topPx}px; height: ${HOUR_HEIGHT_PX / 2}px;">
+              <span class="opacity-0 group-hover:opacity-100 text-[10px] font-medium text-teal-600 px-2 pt-0.5 block pointer-events-none">
+                + ${String(h).padStart(2, '0')}:00
+              </span>
+            </div>
+            <!-- Linha de meia hora (tracejada) -->
+            <div onclick="handleEmptySlotClick(${d.index}, ${h * 60 + 30})"
+                 title="Clique para adicionar atividade às ${String(h).padStart(2, '0')}:30"
+                 class="absolute left-0 right-0 border-b border-dashed border-slate-100 hover:bg-teal-50/40 cursor-pointer transition-colors group"
+                 style="top: ${halfTopPx}px; height: ${HOUR_HEIGHT_PX / 2}px;">
+              <span class="opacity-0 group-hover:opacity-100 text-[10px] font-medium text-teal-600 px-2 pt-0.5 block pointer-events-none">
+                + ${String(h).padStart(2, '0')}:30
+              </span>
+            </div>
+          `;
+        }
+
+        colsHtml += `
+          <div id="day-col-${d.index}"
+               data-day="${d.index}"
+               ondragover="handleColumnDragOver(event, ${d.index})"
+               ondragleave="handleColumnDragLeave(event, ${d.index})"
+               ondrop="handleColumnDrop(event, ${d.index})"
+               class="relative border-r last:border-r-0 border-slate-200 bg-white/60 transition-colors">
+            ${hourLines}
+            <!-- Indicador fantasma de drop -->
+            <div id="drop-ghost-${d.index}" class="hidden absolute left-1.5 right-1.5 rounded-xl border-2 border-dashed border-teal-500 bg-teal-500/15 pointer-events-none z-30 flex items-center justify-center">
+              <span class="text-xs font-mono font-bold text-teal-800 bg-white/95 px-2 py-0.5 rounded-md shadow-xs drop-ghost-label"></span>
+            </div>
+            <!-- Container dinâmico dos cartões do dia -->
+            <div id="day-events-${d.index}" class="absolute inset-0 pointer-events-none"></div>
+          </div>
+        `;
+      });
+
+      dayColumnsEl.innerHTML = colsHtml;
+    }
+
+    /**
+     * RENDERIZAÇÃO DOS CARTÕES E CÁLCULO DE SOBREPOSIÇÃO
+     */
+    function renderAllCourses() {
+      for (let d = 0; d < DAYS.length; d++) {
+        const container = document.getElementById(`day-events-${d}`);
+        if (!container) continue;
+
+        const dayCourses = courses
+          .filter(c => c.day === d)
+          .sort((a, b) => a.startMin - b.startMin || (b.endMin - b.startMin) - (a.endMin - a.startMin));
+
+        const positioned = computeOverlapLayout(dayCourses);
+
+        container.innerHTML = positioned.map(item => renderCourseCardHTML(item.course, item.colIndex, item.totalCols)).join('');
+      }
+      lucide.createIcons();
+    }
+
+    // Organiza eventos que eventualmente coincidam no mesmo horário lado a lado
+    function computeOverlapLayout(dayCourses) {
+      if (dayCourses.length === 0) return [];
+
+      const clusters = [];
+      let currentCluster = [];
+      let clusterEnd = -1;
+
+      dayCourses.forEach(course => {
+        if (currentCluster.length === 0 || course.startMin < clusterEnd) {
+          currentCluster.push(course);
+          clusterEnd = Math.max(clusterEnd, course.endMin);
+        } else {
+          clusters.push(currentCluster);
+          currentCluster = [course];
+          clusterEnd = course.endMin;
+        }
+      });
+      if (currentCluster.length > 0) clusters.push(currentCluster);
+
+      const results = [];
+      clusters.forEach(cluster => {
+        const columns = [];
+        cluster.forEach(course => {
+          let placedCol = -1;
+          for (let i = 0; i < columns.length; i++) {
+            const lastInCol = columns[i][columns[i].length - 1];
+            if (lastInCol.endMin <= course.startMin) {
+              placedCol = i;
+              columns[i].push(course);
+              break;
+            }
+          }
+          if (placedCol === -1) {
+            placedCol = columns.length;
+            columns.push([course]);
+          }
+          results.push({ course, colIndex: placedCol, clusterRef: columns });
+        });
+
+        results.forEach(r => {
+          if (r.clusterRef === columns) {
+            r.totalCols = columns.length;
+          }
+        });
+      });
+
+      return results;
+    }
+
+    function renderCourseCardHTML(course, colIndex = 0, totalCols = 1, isPreview = false) {
+      const styles = getCourseColorStyles(course.color);
+      const topPx = (course.startMin - START_MINUTES) * MINUTE_HEIGHT_PX;
+      const durationMin = Math.max(30, course.endMin - course.startMin);
+      const heightPx = durationMin * MINUTE_HEIGHT_PX;
+      const isCompact = heightPx <= 52; // Cartões de 30-45min ficam mais compactos
+
+      const timeStr = `${formatMinutes(course.startMin)} - ${formatMinutes(course.endMin)}`;
+      const widthPercent = 100 / totalCols;
+      const leftPercent = colIndex * widthPercent;
+
+      const positionStyle = isPreview
+        ? ''
+        : `top: ${topPx + 2}px; height: ${heightPx - 4}px; left: calc(${leftPercent}% + 4px); width: calc(${widthPercent}% - 8px);`;
+
+      const colorInlineStyle = `background-color: ${styles.cardBg}; --card-hover-bg: ${styles.cardHoverBg}; border-color: ${styles.subtleBorder}; border-left-color: ${styles.accentBorder};`;
+
+      const dragAttrs = isPreview
+        ? ''
+        : `draggable="true"
+           ondragstart="handleCardDragStart(event, '${course.id}')"
+           ondragend="handleCardDragEnd(event, '${course.id}')"
+           ontouchstart="handleCardTouchStart(event, '${course.id}')"
+           ontouchmove="handleCardTouchMove(event, '${course.id}')"
+           ontouchend="handleCardTouchEnd(event, '${course.id}')"
+           onclick="event.stopPropagation(); openCourseModal('${course.id}')"`;
+
+      return `
+        <div id="${isPreview ? 'preview-inner' : 'card-' + course.id}"
+             ${dragAttrs}
+             style="${positionStyle} ${colorInlineStyle}"
+             class="${isPreview ? '' : 'course-card absolute pointer-events-auto cursor-grab active:cursor-grabbing z-10'} rounded-xl border-l-4 border shadow-xs hover:shadow-md px-2.5 py-1.5 flex flex-col justify-between overflow-hidden group">
+          
+          <div class="min-w-0">
+            <!-- Linha Superior: Código & Horário -->
+            ${(course.showCode && course.code) || course.showTime ? `
+              <div class="flex items-center justify-between gap-1.5 mb-0.5 flex-wrap">
+                ${course.showCode && course.code ? `
+                  <span style="background-color: ${styles.badgeBg}; color: ${styles.badgeTextColor};" class="font-mono text-[10px] font-bold px-1.5 py-0.2 rounded tracking-tight shrink-0">
+                    ${escapeHTML(course.code)}
+                  </span>
+                ` : '<span></span>'}
+                ${course.showTime ? `
+                  <span style="color: ${styles.subColor};" class="font-mono text-[10px] font-semibold opacity-90 shrink-0">
+                    ${timeStr}
+                  </span>
+                ` : ''}
+              </div>
+            ` : ''}
+
+            <!-- Nome da Disciplina -->
+            <h3 style="color: ${styles.titleColor};" class="text-xs sm:text-[13px] font-bold leading-tight truncate" title="${escapeHTML(course.name)}">
+              ${escapeHTML(course.name || 'Nome da Disciplina')}
+            </h3>
+
+            <!-- Subtítulo / Local -->
+            ${!isCompact && course.showSubtitle && course.subtitle ? `
+              <p style="color: ${styles.subColor};" class="text-[11px] opacity-90 leading-snug line-clamp-2 mt-0.5" title="${escapeHTML(course.subtitle)}">
+                ${escapeHTML(course.subtitle)}
+              </p>
+            ` : ''}
+          </div>
+
+          <!-- Rodapé: Subturma -->
+          ${!isCompact && course.showSubgroup && course.subgroup ? `
+            <div class="mt-1 pt-0.5 flex items-center justify-between gap-1">
+              <span style="color: ${styles.badgeTextColor}; border-color: ${styles.tagBorder};" class="inline-flex items-center gap-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-md border bg-white/85 truncate max-w-full">
+                <span style="background-color: ${styles.accentBorder};" class="w-1.5 h-1.5 rounded-full shrink-0"></span>
+                <span class="truncate">${escapeHTML(course.subgroup)}</span>
+              </span>
+              ${isPreview ? '' : `<i data-lucide="grip-vertical" style="color: ${styles.subColor};" class="w-3.5 h-3.5 opacity-0 group-hover:opacity-60 shrink-0 transition-opacity"></i>`}
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    /**
+     * SISTEMA DE ARRASTAR E SOLTAR (DESKTOP HTML5 DRAG & DROP + TOUCH MOBILE)
+     */
+    function handleCardDragStart(event, courseId) {
+      const course = courses.find(c => c.id === courseId);
+      if (!course) return;
+
+      const rect = event.currentTarget.getBoundingClientRect();
+      dragState.courseId = courseId;
+      dragState.grabOffsetY = event.clientY - rect.top;
+
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('text/plain', courseId);
+
+      // Pequeno delay para manter a imagem fantasma nítida antes de esmaecer o original
+      setTimeout(() => {
+        document.getElementById(`card-${courseId}`)?.classList.add('dragging');
+      }, 0);
+    }
+
+    function handleCardDragEnd(event, courseId) {
+      document.getElementById(`card-${courseId}`)?.classList.remove('dragging');
+      hideAllDropGhosts();
+      dragState = { courseId: null, grabOffsetY: 0, targetDay: null, targetStartMin: null, targetEndMin: null };
+    }
+
+    function handleColumnDragOver(event, dayIndex) {
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'move';
+
+      const course = courses.find(c => c.id === dragState.courseId);
+      if (!course) return;
+
+      const colEl = document.getElementById(`day-col-${dayIndex}`);
+      const rect = colEl.getBoundingClientRect();
+      const relativeY = event.clientY - rect.top - dragState.grabOffsetY;
+
+      const durationMin = course.endMin - course.startMin;
+      // Arredonda para intervalos de 30 minutos
+      const rawStartMin = START_MINUTES + Math.round((relativeY / MINUTE_HEIGHT_PX) / 30) * 30;
+      const clampedStartMin = Math.max(START_MINUTES, Math.min(END_MINUTES - durationMin, rawStartMin));
+      const clampedEndMin = clampedStartMin + durationMin;
+
+      dragState.targetDay = dayIndex;
+      dragState.targetStartMin = clampedStartMin;
+      dragState.targetEndMin = clampedEndMin;
+
+      updateDropGhost(dayIndex, clampedStartMin, clampedEndMin);
+    }
+
+    function handleColumnDragLeave(event, dayIndex) {
+      const colEl = document.getElementById(`day-col-${dayIndex}`);
+      if (colEl && !colEl.contains(event.relatedTarget)) {
+        document.getElementById(`drop-ghost-${dayIndex}`)?.classList.add('hidden');
+      }
+    }
+
+    function handleColumnDrop(event, dayIndex) {
+      event.preventDefault();
+      const courseId = dragState.courseId || event.dataTransfer.getData('text/plain');
+      const course = courses.find(c => c.id === courseId);
+
+      hideAllDropGhosts();
+
+      if (!course || dragState.targetStartMin === null) return;
+
+      const movedDay = course.day !== dayIndex;
+      const movedTime = course.startMin !== dragState.targetStartMin;
+
+      course.day = dayIndex;
+      course.startMin = dragState.targetStartMin;
+      course.endMin = dragState.targetEndMin;
+
+      saveState();
+      renderAllCourses();
+
+      if (movedDay || movedTime) {
+        const dayName = DAYS[dayIndex].short;
+        showToast(`${course.name} movida para ${dayName}, ${formatMinutes(course.startMin)} - ${formatMinutes(course.endMin)}`);
+      }
+    }
+
+    // Suporte Touch para celulares e tablets (arrastar pressionando)
+    let touchTimer = null;
+    let isTouchDragging = false;
+
+    function handleCardTouchStart(event, courseId) {
+      if (event.touches.length !== 1) return;
+      const touch = event.touches[0];
+      const rect = event.currentTarget.getBoundingClientRect();
+
+      touchTimer = setTimeout(() => {
+        isTouchDragging = true;
+        dragState.courseId = courseId;
+        dragState.grabOffsetY = touch.clientY - rect.top;
+        document.getElementById(`card-${courseId}`)?.classList.add('dragging');
+        if (navigator.vibrate) navigator.vibrate(25);
+      }, 220);
+    }
+
+    function handleCardTouchMove(event, courseId) {
+      if (!isTouchDragging) {
+        clearTimeout(touchTimer);
+        return;
+      }
+      event.preventDefault(); // Evita rolar a tela enquanto arrasta o cartão
+      const touch = event.touches[0];
+      const course = courses.find(c => c.id === courseId);
+      if (!course) return;
+
+      // Descobre sobre qual coluna de dia o dedo está
+      for (let d = 0; d < DAYS.length; d++) {
+        const colEl = document.getElementById(`day-col-${d}`);
+        const rect = colEl.getBoundingClientRect();
+        if (touch.clientX >= rect.left && touch.clientX <= rect.right) {
+          const relativeY = touch.clientY - rect.top - dragState.grabOffsetY;
+          const durationMin = course.endMin - course.startMin;
+          const rawStartMin = START_MINUTES + Math.round((relativeY / MINUTE_HEIGHT_PX) / 30) * 30;
+          const clampedStartMin = Math.max(START_MINUTES, Math.min(END_MINUTES - durationMin, rawStartMin));
+          const clampedEndMin = clampedStartMin + durationMin;
+
+          dragState.targetDay = d;
+          dragState.targetStartMin = clampedStartMin;
+          dragState.targetEndMin = clampedEndMin;
+          updateDropGhost(d, clampedStartMin, clampedEndMin);
+          break;
+        }
+      }
+    }
+
+    function handleCardTouchEnd(event, courseId) {
+      clearTimeout(touchTimer);
+      if (!isTouchDragging) return;
+
+      isTouchDragging = false;
+      document.getElementById(`card-${courseId}`)?.classList.remove('dragging');
+      hideAllDropGhosts();
+
+      const course = courses.find(c => c.id === courseId);
+      if (course && dragState.targetDay !== null && dragState.targetStartMin !== null) {
+        course.day = dragState.targetDay;
+        course.startMin = dragState.targetStartMin;
+        course.endMin = dragState.targetEndMin;
+        saveState();
+        renderAllCourses();
+        showToast(`${course.name} movida para ${DAYS[course.day].short}, ${formatMinutes(course.startMin)}`);
+      }
+      dragState = { courseId: null, grabOffsetY: 0, targetDay: null, targetStartMin: null, targetEndMin: null };
+    }
+
+    function updateDropGhost(dayIndex, startMin, endMin) {
+      for (let d = 0; d < DAYS.length; d++) {
+        const ghost = document.getElementById(`drop-ghost-${d}`);
+        if (!ghost) continue;
+        if (d === dayIndex) {
+          const topPx = (startMin - START_MINUTES) * MINUTE_HEIGHT_PX;
+          const heightPx = (endMin - startMin) * MINUTE_HEIGHT_PX;
+          ghost.style.top = `${topPx + 2}px`;
+          ghost.style.height = `${heightPx - 4}px`;
+          ghost.querySelector('.drop-ghost-label').textContent = `${formatMinutes(startMin)} - ${formatMinutes(endMin)}`;
+          ghost.classList.remove('hidden');
+        } else {
+          ghost.classList.add('hidden');
+        }
+      }
+    }
+
+    function hideAllDropGhosts() {
+      for (let d = 0; d < DAYS.length; d++) {
+        document.getElementById(`drop-ghost-${d}`)?.classList.add('hidden');
+      }
+    }
+
+    /**
+     * MODAL DE CRIAÇÃO / EDIÇÃO DE DISCIPLINA
+     */
+    function populateTimeSelects() {
+      const startSel = document.getElementById('input-start');
+      const endSel = document.getElementById('input-end');
+
+      let startOptions = '';
+      for (let m = START_MINUTES; m <= END_MINUTES - 30; m += 30) {
+        startOptions += `<option value="${m}">${formatMinutes(m)}</option>`;
+      }
+      startSel.innerHTML = startOptions;
+
+      let endOptions = '';
+      for (let m = START_MINUTES + 30; m <= END_MINUTES; m += 30) {
+        endOptions += `<option value="${m}">${formatMinutes(m)}</option>`;
+      }
+      endSel.innerHTML = endOptions;
+    }
+
+    /**
+     * SELETOR INTERATIVO DE ESPECTRO DE CORES (HSV -> HEX)
+     */
+    function initColorSpectrum() {
+      const svBox = document.getElementById('spectrum-sv-box');
+      const hueBar = document.getElementById('spectrum-hue-bar');
+      let activeControl = null;
+
+      function updateSVFromClientXY(clientX, clientY) {
+        const rect = svBox.getBoundingClientRect();
+        const x = Math.max(0, Math.min(rect.width, clientX - rect.left));
+        const y = Math.max(0, Math.min(rect.height, clientY - rect.top));
+        spectrumState.s = Math.round((x / rect.width) * 100);
+        spectrumState.v = Math.round(100 - (y / rect.height) * 100);
+        syncSpectrumToColorInput();
+      }
+
+      function updateHueFromClientX(clientX) {
+        const rect = hueBar.getBoundingClientRect();
+        const x = Math.max(0, Math.min(rect.width, clientX - rect.left));
+        spectrumState.h = Math.min(359, Math.round((x / rect.width) * 360));
+        syncSpectrumToColorInput();
+      }
+
+      svBox.addEventListener('mousedown', (e) => {
+        activeControl = 'sv';
+        updateSVFromClientXY(e.clientX, e.clientY);
+      });
+      svBox.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 1) {
+          activeControl = 'sv';
+          updateSVFromClientXY(e.touches[0].clientX, e.touches[0].clientY);
+        }
+      }, { passive: true });
+
+      hueBar.addEventListener('mousedown', (e) => {
+        activeControl = 'hue';
+        updateHueFromClientX(e.clientX);
+      });
+      hueBar.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 1) {
+          activeControl = 'hue';
+          updateHueFromClientX(e.touches[0].clientX);
+        }
+      }, { passive: true });
+
+      window.addEventListener('mousemove', (e) => {
+        if (!activeControl) return;
+        if (activeControl === 'sv') updateSVFromClientXY(e.clientX, e.clientY);
+        if (activeControl === 'hue') updateHueFromClientX(e.clientX);
+      });
+      window.addEventListener('touchmove', (e) => {
+        if (!activeControl || e.touches.length !== 1) return;
+        e.preventDefault();
+        if (activeControl === 'sv') updateSVFromClientXY(e.touches[0].clientX, e.touches[0].clientY);
+        if (activeControl === 'hue') updateHueFromClientX(e.touches[0].clientX);
+      }, { passive: false });
+
+      window.addEventListener('mouseup', () => { activeControl = null; });
+      window.addEventListener('touchend', () => { activeControl = null; });
+    }
+
+    function syncSpectrumToColorInput() {
+      const hex = hsvToHex(spectrumState.h, spectrumState.s, spectrumState.v);
+      document.getElementById('input-color').value = hex;
+      document.getElementById('input-color-hex').value = hex.toUpperCase();
+      updateSpectrumCursors(hex);
+      updateLivePreview();
+    }
+
+    function setSpectrumFromHex(colorValue) {
+      const hex = resolveColorToHex(colorValue);
+      spectrumState = hexToHsv(hex);
+      document.getElementById('input-color').value = hex;
+      document.getElementById('input-color-hex').value = hex.toUpperCase();
+      updateSpectrumCursors(hex);
+      updateLivePreview();
+    }
+
+    function handleHexInputChange(rawValue) {
+      let val = rawValue.trim();
+      if (!val.startsWith('#')) val = '#' + val;
+      if (/^#[0-9a-f]{6}$/i.test(val)) {
+        setSpectrumFromHex(val.toLowerCase());
+      }
+    }
+
+    function updateSpectrumCursors(hex) {
+      const svBox = document.getElementById('spectrum-sv-box');
+      const svCursor = document.getElementById('spectrum-sv-cursor');
+      const hueCursor = document.getElementById('spectrum-hue-cursor');
+      const activeDot = document.getElementById('spectrum-active-dot');
+
+      if (svBox) svBox.style.backgroundColor = `hsl(${spectrumState.h}, 100%, 50%)`;
+      if (svCursor) {
+        svCursor.style.left = `${spectrumState.s}%`;
+        svCursor.style.top = `${100 - spectrumState.v}%`;
+        svCursor.style.backgroundColor = hex;
+      }
+      if (hueCursor) {
+        hueCursor.style.left = `${(spectrumState.h / 360) * 100}%`;
+        hueCursor.style.backgroundColor = `hsl(${spectrumState.h}, 100%, 50%)`;
+      }
+      if (activeDot) {
+        activeDot.style.backgroundColor = hex;
+      }
+    }
+
+    function handleStartTimeChange() {
+      const startMin = parseInt(document.getElementById('input-start').value, 10);
+      const endSel = document.getElementById('input-end');
+      const currentEnd = parseInt(endSel.value, 10);
+
+      if (currentEnd <= startMin) {
+        const newEnd = Math.min(END_MINUTES, startMin + 120); // Padrão 2h de aula
+        endSel.value = String(newEnd);
+      }
+      updateLivePreview();
+    }
+
+    function handleEmptySlotClick(dayIndex, startMin) {
+      const clampedStart = Math.min(END_MINUTES - 60, startMin);
+      const defaultEnd = Math.min(END_MINUTES, clampedStart + 120);
+      openCourseModal(null, { day: dayIndex, startMin: clampedStart, endMin: defaultEnd });
+    }
+
+    function openCourseModal(courseId = null, defaults = null) {
+      const modal = document.getElementById('course-modal');
+      const formError = document.getElementById('form-error');
+      const editActions = document.getElementById('edit-only-actions');
+      formError.classList.add('hidden');
+      resetDeleteButton();
+
+      if (courseId) {
+        const course = courses.find(c => c.id === courseId);
+        if (!course) return;
+
+        document.getElementById('modal-title').textContent = 'Editar Disciplina / Atividade';
+        document.getElementById('course-id').value = course.id;
+        document.getElementById('input-name').value = course.name;
+        document.getElementById('input-code').value = course.code || '';
+        document.getElementById('input-subtitle').value = course.subtitle || '';
+        document.getElementById('input-subgroup').value = course.subgroup || '';
+        document.getElementById('input-day').value = String(course.day);
+        document.getElementById('input-start').value = String(course.startMin);
+        document.getElementById('input-end').value = String(course.endMin);
+        document.getElementById('chk-show-code').checked = course.showCode !== false;
+        document.getElementById('chk-show-time').checked = course.showTime !== false;
+        document.getElementById('chk-show-subtitle').checked = course.showSubtitle !== false;
+        document.getElementById('chk-show-subgroup').checked = course.showSubgroup !== false;
+        setSpectrumFromHex(course.color || '#0d9488');
+        editActions.classList.remove('hidden');
+      } else {
+        document.getElementById('modal-title').textContent = 'Nova Disciplina / Atividade';
+        document.getElementById('course-id').value = '';
+        document.getElementById('input-name').value = '';
+        document.getElementById('input-code').value = '';
+        document.getElementById('input-subtitle').value = '';
+        document.getElementById('input-subgroup').value = '';
+        document.getElementById('input-day').value = String(defaults?.day ?? 0);
+        document.getElementById('input-start').value = String(defaults?.startMin ?? 8 * 60);
+        document.getElementById('input-end').value = String(defaults?.endMin ?? 10 * 60);
+        document.getElementById('chk-show-code').checked = true;
+        document.getElementById('chk-show-time').checked = true;
+        document.getElementById('chk-show-subtitle').checked = true;
+        document.getElementById('chk-show-subgroup').checked = true;
+        setSpectrumFromHex('#0d9488');
+        editActions.classList.add('hidden');
+      }
+
+      updateLivePreview();
+      modal.classList.remove('hidden');
+      lucide.createIcons();
+      setTimeout(() => document.getElementById('input-name').focus(), 50);
+    }
+
+    function closeCourseModal() {
+      document.getElementById('course-modal').classList.add('hidden');
+      resetDeleteButton();
+    }
+
+    function updateLivePreview() {
+      const startMin = parseInt(document.getElementById('input-start').value, 10);
+      const endMin = parseInt(document.getElementById('input-end').value, 10);
+      const durMin = Math.max(30, endMin - startMin);
+
+      const hours = Math.floor(durMin / 60);
+      const mins = durMin % 60;
+      document.getElementById('preview-duration-badge').textContent =
+        `${hours > 0 ? hours + 'h' : ''}${mins > 0 ? String(mins).padStart(2, '0') + 'min' : ''}`;
+
+      const tempCourse = {
+        name: document.getElementById('input-name').value.trim() || 'Clínica Médica I (Exemplo)',
+        code: document.getElementById('input-code').value.trim() || 'MED601',
+        subtitle: document.getElementById('input-subtitle').value.trim() || 'Ambulatório - Hospital Universitário',
+        subgroup: document.getElementById('input-subgroup').value.trim() || 'Subturma B2',
+        startMin,
+        endMin: Math.max(startMin + 30, endMin),
+        color: document.getElementById('input-color').value,
+        showCode: document.getElementById('chk-show-code').checked,
+        showTime: document.getElementById('chk-show-time').checked,
+        showSubtitle: document.getElementById('chk-show-subtitle').checked,
+        showSubgroup: document.getElementById('chk-show-subgroup').checked
+      };
+
+      const previewBox = document.getElementById('live-card-preview');
+      previewBox.className = 'rounded-xl overflow-hidden';
+      previewBox.innerHTML = renderCourseCardHTML(tempCourse, 0, 1, true);
+    }
+
+    function saveCourse(event) {
+      event.preventDefault();
+      const formError = document.getElementById('form-error');
+
+      const id = document.getElementById('course-id').value;
+      const name = document.getElementById('input-name').value.trim();
+      const code = document.getElementById('input-code').value.trim();
+      const subtitle = document.getElementById('input-subtitle').value.trim();
+      const subgroup = document.getElementById('input-subgroup').value.trim();
+      const day = parseInt(document.getElementById('input-day').value, 10);
+      const startMin = parseInt(document.getElementById('input-start').value, 10);
+      const endMin = parseInt(document.getElementById('input-end').value, 10);
+      const color = document.getElementById('input-color').value;
+
+      const showCode = document.getElementById('chk-show-code').checked;
+      const showTime = document.getElementById('chk-show-time').checked;
+      const showSubtitle = document.getElementById('chk-show-subtitle').checked;
+      const showSubgroup = document.getElementById('chk-show-subgroup').checked;
+
+      if (!name) {
+        formError.textContent = 'Por favor, informe o nome da disciplina ou atividade.';
+        formError.classList.remove('hidden');
+        return;
+      }
+
+      if (endMin <= startMin) {
+        formError.textContent = 'O horário de término deve ser posterior ao horário de início.';
+        formError.classList.remove('hidden');
+        return;
+      }
+
+      const payload = {
+        id: id || 'course-' + Date.now(),
+        name,
+        code,
+        subtitle,
+        subgroup,
+        day,
+        startMin,
+        endMin,
+        color,
+        showCode,
+        showTime,
+        showSubtitle,
+        showSubgroup
+      };
+
+      if (id) {
+        const idx = courses.findIndex(c => c.id === id);
+        if (idx !== -1) courses[idx] = payload;
+        showToast('Disciplina atualizada com sucesso!');
+      } else {
+        courses.push(payload);
+        showToast('Disciplina adicionada à grade!');
+      }
+
+      saveState();
+      renderAllCourses();
+      closeCourseModal();
+    }
+
+    function handleDeleteClick() {
+      const btn = document.getElementById('btn-delete-course');
+      const label = document.getElementById('btn-delete-label');
+
+      if (!deletePendingConfirm) {
+        deletePendingConfirm = true;
+        btn.classList.remove('text-rose-600', 'hover:bg-rose-50');
+        btn.classList.add('bg-rose-600', 'text-white', 'hover:bg-rose-700');
+        label.textContent = 'Confirmar exclusão?';
+        return;
+      }
+
+      const id = document.getElementById('course-id').value;
+      courses = courses.filter(c => c.id !== id);
+      saveState();
+      renderAllCourses();
+      closeCourseModal();
+      showToast('Atividade removida da grade.');
+    }
+
+    function resetDeleteButton() {
+      deletePendingConfirm = false;
+      const btn = document.getElementById('btn-delete-course');
+      const label = document.getElementById('btn-delete-label');
+      if (btn && label) {
+        btn.classList.add('text-rose-600', 'hover:bg-rose-50');
+        btn.classList.remove('bg-rose-600', 'text-white', 'hover:bg-rose-700');
+        label.textContent = 'Excluir';
+      }
+    }
+
+    function duplicateCurrentCourse() {
+      const id = document.getElementById('course-id').value;
+      const original = courses.find(c => c.id === id);
+      if (!original) return;
+
+      const nextDay = (original.day + 1) % DAYS.length;
+      const copy = {
+        ...original,
+        id: 'course-' + Date.now(),
+        day: nextDay
+      };
+
+      courses.push(copy);
+      saveState();
+      renderAllCourses();
+      closeCourseModal();
+      showToast(`Cópia criada em ${DAYS[nextDay].full}!`);
+    }
+
+    /**
+     * CONTROLES GLOBAIS DE EXIBIÇÃO, BACKUP E ESTATÍSTICAS
+     */
+    function applyGlobalVisibility(field, isVisible) {
+      courses.forEach(c => {
+        c[field] = isVisible;
+      });
+      saveState();
+      renderAllCourses();
+    }
+
+    function syncGlobalDisplayCheckboxes() {
+      if (courses.length === 0) return;
+      document.getElementById('global-show-code').checked = courses.some(c => c.showCode !== false);
+      document.getElementById('global-show-time').checked = courses.some(c => c.showTime !== false);
+      document.getElementById('global-show-subtitle').checked = courses.some(c => c.showSubtitle !== false);
+      document.getElementById('global-show-subgroup').checked = courses.some(c => c.showSubgroup !== false);
+    }
+
+    function updateStats() {
+      const totalMinutes = courses.reduce((acc, c) => acc + Math.max(0, c.endMin - c.startMin), 0);
+      const hours = Math.floor(totalMinutes / 60);
+      const mins = totalMinutes % 60;
+      const hoursText = mins > 0 ? `${hours}h${String(mins).padStart(2, '0')}` : `${hours}h`;
+
+      document.getElementById('stat-hours').textContent = hoursText;
+      document.getElementById('stat-count').textContent = String(courses.length);
+    }
+
+    function toggleDisplayMenu(event) {
+      event.stopPropagation();
+      document.getElementById('more-menu').classList.add('hidden');
+      document.getElementById('display-menu').classList.toggle('hidden');
+    }
+
+    function toggleMoreMenu(event) {
+      event.stopPropagation();
+      document.getElementById('display-menu').classList.add('hidden');
+      document.getElementById('more-menu').classList.toggle('hidden');
+    }
+
+    function closeAllMenus() {
+      document.getElementById('display-menu')?.classList.add('hidden');
+      document.getElementById('more-menu')?.classList.add('hidden');
+    }
+
+    function dismissTip() {
+      document.getElementById('tip-banner')?.classList.add('hidden');
+      localStorage.setItem(TIP_DISMISSED_KEY, 'true');
+    }
+
+    // Exportar e Importar JSON
+    function exportScheduleJSON() {
+      const dataStr = JSON.stringify(courses, null, 2);
+      const blob = new Blob([dataStr], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'grade-medicina-6-periodo.json';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Backup da grade exportado (.json)!');
+    }
+
+    function importScheduleJSON(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!Array.isArray(parsed)) throw new Error('Formato inválido');
+
+          courses = parsed.map((c, idx) => ({
+            id: c.id || `imported-${Date.now()}-${idx}`,
+            name: String(c.name || 'Disciplina'),
+            code: String(c.code || ''),
+            subtitle: String(c.subtitle || ''),
+            subgroup: String(c.subgroup || ''),
+            day: Math.min(5, Math.max(0, Number(c.day) || 0)),
+            startMin: Math.min(END_MINUTES - 30, Math.max(START_MINUTES, Number(c.startMin) || 480)),
+            endMin: Math.min(END_MINUTES, Math.max(START_MINUTES + 30, Number(c.endMin) || 600)),
+            color: resolveColorToHex(c.color),
+            showCode: c.showCode !== false,
+            showTime: c.showTime !== false,
+            showSubtitle: c.showSubtitle !== false,
+            showSubgroup: c.showSubgroup !== false
+          }));
+
+          saveState();
+          renderAllCourses();
+          syncGlobalDisplayCheckboxes();
+          showToast('Grade importada com sucesso!');
+        } catch (err) {
+          showToast('Arquivo inválido. Selecione um backup .json válido.', true);
+        } finally {
+          event.target.value = '';
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // Confirmações personalizadas (sem window.confirm)
+    function requestConfirm(actionType) {
+      const modal = document.getElementById('confirm-modal');
+      const title = document.getElementById('confirm-title');
+      const msg = document.getElementById('confirm-message');
+      const btn = document.getElementById('confirm-accept-btn');
+      const iconBox = document.getElementById('confirm-icon-box');
+
+      if (actionType === 'reset') {
+        title.textContent = 'Restaurar Modelo do 6º Período?';
+        msg.textContent = 'Isso substituirá sua grade atual pelas disciplinas padrão do 6º período (Clínica Médica, Pediatria, GO, Saúde Coletiva, etc.).';
+        iconBox.className = 'w-10 h-10 rounded-xl bg-teal-100 text-teal-600 flex items-center justify-center shrink-0';
+        btn.className = 'px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-teal-600 hover:bg-teal-700 rounded-xl transition';
+        btn.textContent = 'Restaurar Modelo';
+        btn.onclick = () => {
+          courses = getDefaultCourses();
+          saveState();
+          renderAllCourses();
+          syncGlobalDisplayCheckboxes();
+          closeConfirmModal();
+          showToast('Modelo do 6º período restaurado!');
+        };
+      } else if (actionType === 'clear') {
+        title.textContent = 'Limpar toda a grade?';
+        msg.textContent = 'Todas as disciplinas e atividades atuais serão removidas para você começar uma grade do zero.';
+        iconBox.className = 'w-10 h-10 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0';
+        btn.className = 'px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-xl transition';
+        btn.textContent = 'Limpar Grade';
+        btn.onclick = () => {
+          courses = [];
+          saveState();
+          renderAllCourses();
+          closeConfirmModal();
+          showToast('Grade limpa!');
+        };
+      }
+
+      modal.classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeConfirmModal() {
+      document.getElementById('confirm-modal').classList.add('hidden');
+    }
+
+    /**
+     * UTILITÁRIOS
+     */
+    function formatMinutes(totalMin) {
+      const h = Math.floor(totalMin / 60);
+      const m = totalMin % 60;
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    }
+
+    function hexToRgb(hex) {
+      const clean = hex.replace('#', '');
+      const num = parseInt(clean, 16);
+      return {
+        r: (num >> 16) & 255,
+        g: (num >> 8) & 255,
+        b: num & 255
+      };
+    }
+
+    function rgbToHsl(r, g, b) {
+      r /= 255; g /= 255; b /= 255;
+      const max = Math.max(r, g, b), min = Math.min(r, g, b);
+      let h = 0, s = 0;
+      const l = (max + min) / 2;
+
+      if (max !== min) {
+        const d = max - min;
+        s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+        switch (max) {
+          case r: h = ((g - b) / d + (g < b ? 6 : 0)) / 6; break;
+          case g: h = ((b - r) / d + 2) / 6; break;
+          case b: h = ((r - g) / d + 4) / 6; break;
+        }
+      }
+      return { h: Math.round(h * 360), s: Math.round(s * 100), l: Math.round(l * 100) };
+    }
+
+    function hsvToHex(h, s, v) {
+      s /= 100;
+      v /= 100;
+      const c = v * s;
+      const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+      const m = v - c;
+      let r1 = 0, g1 = 0, b1 = 0;
+
+      if (h < 60) { r1 = c; g1 = x; b1 = 0; }
+      else if (h < 120) { r1 = x; g1 = c; b1 = 0; }
+      else if (h < 180) { r1 = 0; g1 = c; b1 = x; }
+      else if (h < 240) { r1 = 0; g1 = x; b1 = c; }
+      else if (h < 300) { r1 = x; g1 = 0; b1 = c; }
+      else { r1 = c; g1 = 0; b1 = x; }
+
+      const toHex = (n) => Math.round((n + m) * 255).toString(16).padStart(2, '0');
+      return `#${toHex(r1)}${toHex(g1)}${toHex(b1)}`;
+    }
+
+    function hexToHsv(hex) {
+      let { r, g, b } = hexToRgb(hex);
+      r /= 255; g /= 255; b /= 255;
+      const max = Math.max(r, g, b), min = Math.min(r, g, b);
+      const d = max - min;
+      let h = 0;
+      const s = max === 0 ? 0 : d / max;
+      const v = max;
+
+      if (max !== min) {
+        switch (max) {
+          case r: h = (g - b) / d + (g < b ? 6 : 0); break;
+          case g: h = (b - r) / d + 2; break;
+          case b: h = (r - g) / d + 4; break;
+        }
+        h *= 60;
+      }
+      return { h: Math.round(h), s: Math.round(s * 100), v: Math.round(v * 100) };
+    }
+
+    function escapeHTML(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function showToast(message, isError = false) {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-2.5 rounded-xl shadow-lg border text-xs sm:text-sm font-medium transition-all duration-200 ${
+        isError
+          ? 'bg-rose-900 text-white border-rose-700'
+          : 'bg-slate-900 text-white border-slate-700'
+      }`;
+      toast.innerHTML = `
+        <span class="w-2 h-2 rounded-full ${isError ? 'bg-rose-400' : 'bg-teal-400'} shrink-0"></span>
+        <span>${escapeHTML(message)}</span>
+      `;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(6px)';
+        setTimeout(() => toast.remove(), 220);
+      }, 3000);
+    }
+  </script>
+</body>
+</html>
